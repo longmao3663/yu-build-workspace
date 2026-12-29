@@ -1,0 +1,8 @@
+# Strict allowlist: only root engineering files are versioned.
+# All nested source repos, deps, build outputs, tasks, logs, documentation
+# archives, local QA samples, secrets and machine-specific settings stay local.
+/*
+!/.gitignore
+!/README.md
+!/init_workspace.py
+!/yuplayer-env.sh
