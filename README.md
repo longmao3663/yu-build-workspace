@@ -240,3 +240,28 @@ python -B $entry --root $root verify-app
 正常 QA 路线从本次源码生成 libbluray/libudfread、libplacebo、FFmpeg、HDR210、CB1、mpv、同源 ffprobe 及 SDK；Flutter 直接校验并使用这个 SDK，不能事后覆盖旧 SDK 的 DLL 来充当同源验收。QA 不等于正式 FULL 发布；未签名、未验证的 TV-led helper 不用于真机，蓝光文件读取、离屏解码与电视物理出图分别记结果。迁移未通过独立全流程验收、重要历史未可恢复归档时，不得删除旧根。
 
 构建参考和已验证的范围见 mpv-winbuild 中 `hdr210/WINDOWS-WORKSPACE.md`、`hdr210/WINDOWS-WORKSPACE-TASKS.md`；发行、物理测试和问题跟踪由相应子仓维护。
+
+
+### 5.1 Windows 同源 QA 与增量编译
+
+使用已包含 Windows 统一入口的源码分支及对应八个仓库版本。当前 task
+的 mpv-winbuild 有修改时，调用该 task 的 `build.py`，不要调用基线的旧脚本。
+初始化的公开根仓库不下载厂商签名凭据，不提交 SDK、测试样片或二进制。
+
+```powershell
+# 在统一工程根目录执行；填入本地已校验的 NVAPI SDK 与合成测试样片路径
+python -B <selected-mpv-winbuild>/build.py --root . qa-cycle --task <task> --pub-cache <pub-cache> --nvapi-sdk <verified-nvapi-sdk> --fixture-root <synthetic-fixtures> --fel-fixture <synthetic-six-frame-fel> --jobs 2
+# 日常增量：同一命令增加 --incremental；强制重新配置：--incremental --reconfigure
+```
+
+统一 QA 会检查选定源码和依赖身份，再按依赖关系构建 native SDK、离屏 TV-led
+辅助程序和 Flutter，执行 SDK/应用/ABI 合同及适用的 Windows 离屏基线。
+正常开发只输出运行目录。不使用旧 V8 对象覆盖新程序，不生成正式包，不自动切换
+物理电视。测试用的辅助程序属于明确禁止实体 HDMI 写入的离屏版本；
+正式签名、实际电视恢复、独立升级回退和正式 FULL 发布另行验收。
+
+默认并发不超过2，内存不足时进一步降低；不同大组件顺序执行，支持的高内存链接
+与 Flutter native build 串行。任务专属缓存以实际源码、编译工具、参数和依赖字节为准；
+详细约束与正式发布要求见 mpv-winbuild 下的
+`hdr210/WINDOWS-WORKSPACE.md`、`hdr210/WINDOWS-P5-ACCEPTANCE.md`
+及 `hdr210/WINDOWS-FULL-RELEASE.md`。
