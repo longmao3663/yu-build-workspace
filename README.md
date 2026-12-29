@@ -256,6 +256,18 @@ python -B <selected-mpv-winbuild>/build.py --root . qa-cycle --task <task> --pub
 
 统一 QA 会检查选定源码和依赖身份，再按依赖关系构建 native SDK、离屏 TV-led
 辅助程序和 Flutter，执行 SDK/应用/ABI 合同及适用的 Windows 离屏基线。
+日常只要求基础功能时可添加 `--basic`，只执行真实 SDK/ABI/同源 helper、
+短合成片源和应用运行合同，不执行完整的平台回归矩阵。Windows Flutter
+在 `out/windows-x64/qa/a/<任务关联ID>` 的实际短路径编译，避免深层
+插件头文件超过 MSVC 的路径限制；task 的 `app-latest.json` 保留明确关联，
+运行路径以验收输出为准。
+
+如一个当前新工作区的源码 native job 已经通过，且其 FFmpeg/libplacebo/libbluray
+源码、工具、配置及依赖身份完全一致，可以显式增加
+`--reuse-current-producers <通过的当前native-job>` 和
+`--current-producer-receipt-sha256 <经过独立核对的SHA256>`。
+导入产物须完整校验并重定位到本次 job，不称为重新编译，不支持旧 V8 SDK。
+
 正常开发只输出运行目录。不使用旧 V8 对象覆盖新程序，不生成正式包，不自动切换
 物理电视。测试用的辅助程序属于明确禁止实体 HDMI 写入的离屏版本；
 正式签名、实际电视恢复、独立升级回退和正式 FULL 发布另行验收。
