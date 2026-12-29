@@ -134,7 +134,7 @@ Dart pub cache、可根据许可证获取的离线源码归档及 Stock ABI 测�
 如未来需要共享工具链压缩包，使用独立授权 Release 或依赖制品库，
 只在 Git 提交可公开的下载清单和校验值。
 Ubuntu 初始化使用与构建器相同的构建锁；Windows 初始化相互排他，
-旧 Windows 构建器尚未接入此锁，执行前必须停掉旧构建。
+新的 Windows QA 统一入口亦使用此锁；旧 Windows 构建器尚未接入，执行前必须停掉旧构建。
 
 ## 3. 构建及开发任务
 
@@ -142,7 +142,7 @@ Ubuntu 初始化使用与构建器相同的构建锁；Windows 初始化相互�
 [mpv-winbuild 构建文档](https://github.com/longmao3663/mpv-winbuild/tree/br_dev_dv)
 及其 [双平台基线测试与问题台账](https://github.com/longmao3663/mpv-winbuild/blob/br_dev_dv/hdr210/BASELINE-TESTS-AND-ISSUES-zh.md)。
 授权应用和私有引擎的工具链、SDK 与锁文件由各自仓库管理。
-目前 Ubuntu 统一构建可用；Windows 统一构建器仍待 P3 完成及实机验证。
+目前 Ubuntu 统一构建可用；Windows QA 入口已经实现并完成本地源码构建与离屏验收，FULL、任务生命周期及实体输出仍待完善。
 初始化成功不等于当前平台可以直接编译或运行，也不意味着真实 HDMI 验证通过。
 
 Linux 在工具链及授权依赖就绪后，从根目录使用：
@@ -163,7 +163,7 @@ python3 -B src/mpv-winbuild/build.py verify --profile full
 - **公开/私有边界**：公开引擎锁与授权私有 SDK 锁分离。禁止将私有仓地址、
   凭据、源码、未授权二进制、调试信息提交到本公开仓库或公开发布包。
 
-### 开发示例
+### 开发示例（Linux）
 
 ```bash
 # 仅对需要修改的应用仓库创建任务；不要在 src/ 基线目录开发
@@ -195,7 +195,7 @@ Linux 常用运行目录：`out/linux-x64/full/app/fly_narwhal`；
 
 该脚本只做环境配置，手工 Flutter 构建不能代替带收据的统一构建。
 
-### 正式发布
+### 正式发布（Linux）
 
 仅允许干净、已合入、锁定版本并验收通过的 FULL 基线：
 
@@ -217,8 +217,29 @@ python3 -B init_workspace.py --self-test
 覆盖目录、路径隔离、锁、Git 仓库首次检出和重复同步、真实本地子模块、
 CivetWeb、错误来源、脏目录、隐藏索引、分叉及版本锁不匹配等情况。
 
-## Windows x64 本地开发
+## 5. Windows x64 本地开发
 
-若已安装 python.exe，不需要额外安装 py 启动器。初始化与源同步使用根目录 init_workspace.py；开发机可先复用已有的 UCRT64 工具链和临时依赖，不得拿旧 V8 SDK 充作同源码重建凭证。构建入口以 src/mpv-winbuild/build.py 实际支持的命令为准，先执行 python -B src/mpv-winbuild/build.py --help。Windows QA 与 Linux、历史签名包分开；不需要接电视，不执行物理 HDMI 切换。最新入口和两类构建的区别见构建仓 hdr210/WINDOWS-WORKSPACE.md。
+若已安装 python.exe，不需要额外安装 py 启动器。初始化与源同步使用根目录 init_workspace.py；开发机可先复用已有的 UCRT64 工具链和临时依赖，不得拿旧 V8 SDK 充作同源码重建凭证。构建入口以 src/mpv-winbuild/build.py 实际支持的命令为准，先执行 python -B src/mpv-winbuild/build.py --help。Windows QA 与 Linux、历史签名包分开；不需要接电视，不执行物理 HDMI 切换。实际命令见下文，详细约束和验收记录见构建仓 [Windows QA 指南](https://github.com/longmao3663/mpv-winbuild/blob/br_dev_dv/hdr210/WINDOWS-WORKSPACE.md)。
 
 Windows 初始化时 Git 只对本次同步禁用自动换行转换，避免 shell 脚本和 Makefile 在检出时变为 CRLF；不更改全局 Git 配置，也不会强行重置已有工作副本。
+
+已有授权的 Windows 工具链和依赖后，从工作区根目录执行 PowerShell：
+
+```powershell
+$root = (Resolve-Path .).Path
+$entry = "$root\src\mpv-winbuild\build.py"
+$reuse = Read-Host '已有 Windows 依赖工作区的绝对路径'
+$gcc = (Get-Command gcc.exe).Source
+python -B $entry --root $root plan
+python -B $entry --root $root build --reuse-root $reuse --gcc $gcc --jobs 8 --source-ffmpeg --msys-root C:/msys64
+python -B $entry --root $root verify
+$archive = Read-Host '与应用匹配的授权 SDK archive 路径'
+$lock = Read-Host '对应的 QA SDK lock 路径'
+python -B $entry --root $root app --native --sdk-archive $archive --sdk-lock $lock --pub-cache "$env:LOCALAPPDATA\Pub\Cache"
+python -B $entry --root $root verify-app
+```
+
+请替换本机工具路径；使用应用正式 archive pin 时省略 --sdk-lock。
+以上命令构建五个 native 源码模块（FFmpeg、libplacebo、HDR210、CB1、mpv）和 Flutter 应用；libbluray 仍复用已安装的 Windows 1.5.0 提供者，其他外部编译器/依赖也复用。Flutter 编译使用授权的锁定 SDK，--native 在独立运行目录替换并校验本次源码构建的引擎与实际 ABI，不是完整独立可重现发行版。
+
+成功产物位于 out/windows-x64/qa/build/<id>/stage 和 out/windows-x64/qa/build/app-<id>/app-native；具体 EXE 在命令输出和 receipt.json 中。构建日志、收据、本机路径与二进制留在本地，不提交仓库；不打包、不启动物理显示输出。Windows FULL、自动 task create/list/clean、签名发布和实体 HDMI、蓝光/远程媒体与实际 UI 回归均未完成。
