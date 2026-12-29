@@ -1,7 +1,7 @@
 # YU Player 统一构建工作区
 
 本仓库是 YU Player 的跨平台构建工作区和后续正式版本发布入口。
-它不是 mpv 或应用源码仓库，不重复存放七仓源码、私有依赖、编译产物或测试数据。
+它不是 mpv 或应用源码仓库，不重复存放八仓源码、私有依赖、编译产物或测试数据。
 正式构建逻辑由独立的 mpv-winbuild 仓库维护，各组件文档与测试由对应源码仓库维护。
 
 ## 1. 工作区布局
@@ -10,10 +10,11 @@
 br_dev_dv/
 ├── README.md
 ├── .gitignore
-├── init_workspace.py        # 跨平台初始化和七仓同步入口
+├── init_workspace.py        # 跨平台初始化和八仓同步入口
 ├── yuplayer-env.sh          # Linux 手动 Flutter 定向测试辅助环境
-├── src/                     # 七个独立仓库，固定 br_dev_dv 基线
+├── src/                     # 八个独立仓库，固定 br_dev_dv 基线
 │   ├── ffmpeg/
+│   ├── libbluray/            # 授权蓝光源码依赖（含 libudfread 子模块）
 │   ├── libplacebo/
 │   ├── cb1/
 │   ├── hdr210-gpu/          # 授权私有依赖
@@ -54,7 +55,7 @@ mkdir -p ~/code/yu-build
 cd ~/code/yu-build
 git clone --branch br_dev_dv https://github.com/longmao3663/yu-build-workspace.git br_dev_dv
 cd br_dev_dv
-python3 -B init_workspace.py --hdr210-repo "<AUTHORIZED-HDR210-REPO-URL>" --yuplayer-repo "<AUTHORIZED-YUPLAYER-REPO-URL>"
+python3 -B init_workspace.py --hdr210-repo "<AUTHORIZED-HDR210-REPO-URL>" --yuplayer-repo "<AUTHORIZED-YUPLAYER-REPO-URL>" --libbluray-repo "<AUTHORIZED-LIBBLURAY-REPO-URL>"
 ```
 
 ### Windows PowerShell（新空目录）
@@ -64,12 +65,12 @@ New-Item -ItemType Directory -Force D:\code\yu-build | Out-Null
 Set-Location D:\code\yu-build
 git clone --branch br_dev_dv https://github.com/longmao3663/yu-build-workspace.git br_dev_dv
 Set-Location br_dev_dv
-py -3 -B init_workspace.py --hdr210-repo "<AUTHORIZED-HDR210-REPO-URL>" --yuplayer-repo "<AUTHORIZED-YUPLAYER-REPO-URL>"
+py -3 -B init_workspace.py --hdr210-repo "<AUTHORIZED-HDR210-REPO-URL>" --yuplayer-repo "<AUTHORIZED-YUPLAYER-REPO-URL>" --libbluray-repo "<AUTHORIZED-LIBBLURAY-REPO-URL>"
 ```
 
-将两个占位符替换为开发者获授权的真实 Git SSH/HTTPS URL；也可以在终端配置
-`YU_HDR210_REPO`、`YU_PLAYER_REPO` 两个环境变量。
-脚本不依赖 mpv-winbuild 或任何已下载的源码，先创建七仓目录，再同步源码。
+将三个占位符替换为开发者获授权的真实 Git SSH/HTTPS URL；也可以在终端配置
+`YU_HDR210_REPO`、`YU_PLAYER_REPO`、`YU_LIBBLURAY_REPO` 三个环境变量。
+脚本不依赖 mpv-winbuild 或任何已下载的源码，先创建八仓目录，再同步源码。
 
 只创建空目录、不联网、不检出代码：
 
@@ -96,13 +97,13 @@ python3 -B init_workspace.py
 ### 初始化执行规则
 
 1. 创建统一目录结构；不创建 worktrees（由 task create 按需生成）、构建产物、doc 目录或模拟完成凭证。
-2. 七仓固定拉取远端最新 `br_dev_dv`。检查所有已有仓库的 origin、分支、
+2. 八仓固定拉取远端最新 `br_dev_dv`。检查所有已有仓库的 origin、分支、
    工作树和隐藏索引；先获取源版本，现有仓仅允许 fast-forward。
    遇到未提交改动、错误分支、未推送的本地提交或分叉立即停止；不自动 reset、
    stash、删除或覆盖已有代码。
 3. 初始化 Git 子模块，补齐并核对 mpv wrap 锁定的 CivetWeb 和 Meson wrapper。
 4. 对照公开 QA/FULL 锁及应用副本、四个公开引擎 HEAD/tree、子模块、
-   CivetWeb 和授权 HDR210 私有锁；不擅自改锁、混用版本或把已有产物标为新版本。
+   CivetWeb、授权 HDR210 私有锁及 libbluray 源码和 libudfread 子模块锁；不擅自改锁、混用版本或把已有产物标为新版本。
 5. 返回 **0**：初始化及已有版本锁检查通过；**1**：操作受阻，检查提示并修复后重跑；
    **2**：已同步源码但版本锁不一致，需协调更新集成锁后再构建。跨仓同步不是单一
    Git 事务，网络失败可能留下已完成的安全步骤，修复后可重复执行。
@@ -117,6 +118,15 @@ mpv-winbuild 中管理；授权应用与私有 SDK 对应的锁留在其所属�
 现有 Windows 依赖锁与恢复脚本在 mpv-winbuild 的 `hdr210/` 内，
 不能视为已完成 P3 双平台同源重建。Linux 当前本机可构建，但新机工具链完整
 自动 provisioning 仍需完善，初始化成功不代表所有依赖准备完毕。
+
+### libbluray 源码依赖
+
+`src/libbluray` 固定使用授权仓库的 `br_dev_dv`，由初始化工具同步并检验
+应用仓库 `scripts/linux/libbluray-source.lock.json` 中的源码版本及 libudfread
+子模块。当前这是受版本锁管理的源码依赖，不表示播放器已链接该版本。
+新源码的 Linux SONAME 为 libbluray.so.4，现有 Linux 依赖为 libbluray.so.2；
+Windows 旧依赖为 libbluray 1.5.0（libbluray-4.dll）。后续切换构建提供者时
+须同时调整构建、运行时闭包及测试，不能直接覆盖旧二进制。
 
 需要保留的 `deps` 内容包括：Flutter/Clang/GCC/Vulkan 与宿主编译工具、
 Dart pub cache、可根据许可证获取的离线源码归档及 Stock ABI 测试头文件。

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Initialize an independent seven-repository YU build workspace.
+"""Initialize an independent eight-repository YU build workspace.
 
 Only Python stdlib + Git are required. This file may be run before any
 source checkout exists. It does not install tools, build, publish or reset.
@@ -25,7 +25,7 @@ PUBLIC = {
     "cb1": "https://github.com/longmao3663/CB1.git",
     "mpv": "https://github.com/longmao3663/mpv.git",
 }
-PRIVATE = ("hdr210-gpu", "yuplayer")
+PRIVATE = ("hdr210-gpu", "yuplayer", "libbluray")
 BASE_DIRS = ("src", "deps", "deps/toolchains", "deps/pub-cache",
              "deps/offline-archives", "deps/stock-abi-headers", "qa", "logs",
              "out", "out/linux-x64", "out/windows-x64")
@@ -325,6 +325,30 @@ def verify_locks(root: Path) -> list[str]:
             mismatches.append("Private HDR210 source differs from app lock")
     else:
         mismatches.append("Missing authorized private SDK lock")
+    # This source dependency is acquired independently of the legacy binary
+    # libbluray provider. Do not certify it as the currently linked library.
+    libbluray_lock = app / "libbluray-source.lock.json"
+    if not libbluray_lock.is_file():
+        mismatches.append("Missing authorized libbluray source lock")
+    else:
+        expected = json.loads(libbluray_lock.read_text(encoding="utf-8"))
+        if (expected.get("schema") != 1 or expected.get("path") != "src/libbluray"
+                or expected.get("branch") != BRANCH
+                or set(expected.get("submodules", {})) != {"contrib/libudfread"}):
+            raise InitError("Invalid libbluray source lock")
+        path = checked(root, expected["path"])
+        if (git("rev-parse", "HEAD", cwd=path) != expected["revision"]
+                or git("rev-parse", "HEAD^{tree}", cwd=path) != expected["tree"]):
+            mismatches.append("libbluray source differs from integration lock")
+        for rel, sha in expected["submodules"].items():
+            nested = checked(path, rel)
+            if not exists_checkout(nested):
+                mismatches.append(f"libbluray submodule {rel} is missing")
+            else:
+                checkout_root(nested)
+                dirty(nested)
+                if git("rev-parse", "HEAD", cwd=nested) != sha:
+                    mismatches.append(f"libbluray submodule {rel} differs from lock")
     return mismatches
 
 
@@ -332,6 +356,11 @@ def sync(root: Path, remotes: dict[str, str]) -> list[str]:
     for url in remotes.values():
         identity(url)
     check_civetweb(root)
+    # Check ignored/hidden nested modifications before any checkout updates.
+    udfread = checked(root, "src/libbluray/contrib/libudfread")
+    if exists_checkout(udfread):
+        checkout_root(udfread)
+        dirty(udfread)
     prev = None
     if (root / "src/mpv/subprojects/cinema-civetweb/.git").exists():
         url, ref, wrapper = civetweb_spec(root / "src/mpv")
@@ -355,6 +384,8 @@ def main(argv: list[str] | None = None) -> int:
                         help="Authorized private repository URL; required for a new checkout")
     parser.add_argument("--yuplayer-repo", default=os.environ.get("YU_PLAYER_REPO"),
                         help="Authorized private repository URL; required for a new checkout")
+    parser.add_argument("--libbluray-repo", default=os.environ.get("YU_LIBBLURAY_REPO"),
+                        help="Authorized libbluray repository URL; required for a new checkout")
     parser.add_argument("--self-test", action="store_true",
                         help="Run the built-in offline initialization regression suite")
     parser.add_argument("--layout-only", action="store_true",
@@ -372,14 +403,15 @@ def main(argv: list[str] | None = None) -> int:
             print(f"[layout] {root}: OK; no source sync")
             return 0
         remotes = dict(PUBLIC)
-        for name, supplied in zip(PRIVATE, (args.hdr210_repo, args.yuplayer_repo)):
+        for name, supplied in zip(PRIVATE, (args.hdr210_repo, args.yuplayer_repo, args.libbluray_repo)):
             path = checked(root, f"src/{name}")
             if supplied:
                 remotes[name] = supplied
             elif exists_checkout(path):
                 remotes[name] = origin(path)
             else:
-                raise InitError(f"Specify the authorized --{'hdr210' if name == 'hdr210-gpu' else 'yuplayer'}-repo URL")
+                flag = {"hdr210-gpu": "hdr210", "yuplayer": "yuplayer", "libbluray": "libbluray"}[name]
+                raise InitError(f"Specify the authorized --{flag}-repo URL")
         with workspace_lock(root):
             mismatches = sync(root, remotes)
         if mismatches:
@@ -492,6 +524,11 @@ def self_test() -> int:
                 str(sub), "3rdparty/example")
             commit(lp, "lock nested source")
             sub_sha = git(sub, "rev-parse", "HEAD")
+            bluray = self.sources["libbluray"]
+            udf = new_repo(self.parent / "repos" / "libudfread")
+            git(bluray, "-c", "protocol.file.allow=always", "submodule", "add",
+                str(udf), "contrib/libudfread")
+            commit(bluray, "lock udfread source")
             # The only URLs in this test are our temporary local repositories.
             self.protocol = patch.dict(os.environ, {"GIT_ALLOW_PROTOCOL": "file"})
             self.protocol.start()
@@ -527,6 +564,11 @@ def self_test() -> int:
             (app / "cb1-private-sdk.lock.json").write_text(json.dumps({"hdr210": {
                 "revision": git(hdr, "rev-parse", "HEAD"),
                 "tree": git(hdr, "rev-parse", "HEAD^{tree}")}}))
+            (app / "libbluray-source.lock.json").write_text(json.dumps({
+                "schema": 1, "path": "src/libbluray", "branch": init.BRANCH,
+                "revision": git(bluray, "rev-parse", "HEAD"),
+                "tree": git(bluray, "rev-parse", "HEAD^{tree}"),
+                "submodules": {"contrib/libudfread": git(udf, "rev-parse", "HEAD")}}))
             commit(self.sources["yuplayer"], "private and public integration locks")
             commit(self.sources["mpv-winbuild"], "public integration locks")
 
@@ -556,6 +598,24 @@ def self_test() -> int:
             nested = self.root / "src/mpv/subprojects/cinema-civetweb"
             git(nested, "remote", "remove", "origin")
             init.check_civetweb(self.root)
+
+        def test_libbluray_dependency_lock(self):
+            self.assertEqual(self.install(), [])
+            path = self.root / "src/libbluray"
+            udf = path / "contrib/libudfread"
+            self.assertEqual(git(udf, "rev-parse", "HEAD"),
+                             git(self.parent / "repos/libudfread", "rev-parse", "HEAD"))
+            (self.sources["libbluray"] / "file.txt").write_text("new source")
+            rev = commit(self.sources["libbluray"], "advance bluray")
+            self.assertTrue(any("libbluray source differs" in m for m in self.install()))
+            self.assertEqual(git(path, "rev-parse", "HEAD"), rev)
+
+        def test_libbluray_hidden_submodule_stops_sync(self):
+            self.assertEqual(self.install(), [])
+            udf = self.root / "src/libbluray/contrib/libudfread"
+            git(udf, "update-index", "--assume-unchanged", "file.txt")
+            with self.assertRaisesRegex(init.InitError, "Hidden index"):
+                self.install()
 
         def test_dirty_stops_all_before_update(self):
             self.assertEqual(self.install(), [])
