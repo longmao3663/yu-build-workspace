@@ -220,3 +220,5 @@ CivetWeb、错误来源、脏目录、隐藏索引、分叉及版本锁不匹配
 ## Windows x64 本地开发
 
 若已安装 python.exe，不需要额外安装 py 启动器。初始化与源同步使用根目录 init_workspace.py；开发机可先复用已有的 UCRT64 工具链和临时依赖，不得拿旧 V8 SDK 充作同源码重建凭证。构建入口以 src/mpv-winbuild/build.py 实际支持的命令为准，先执行 python -B src/mpv-winbuild/build.py --help。Windows QA 与 Linux、历史签名包分开；不需要接电视，不执行物理 HDMI 切换。最新入口和两类构建的区别见构建仓 hdr210/WINDOWS-WORKSPACE.md。
+
+Windows 初始化时 Git 只对本次同步禁用自动换行转换，避免 shell 脚本和 Makefile 在检出时变为 CRLF；不更改全局 Git 配置，也不会强行重置已有工作副本。

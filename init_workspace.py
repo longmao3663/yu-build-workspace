@@ -41,7 +41,11 @@ def git(*args: object, cwd: Path | None = None, capture: bool = True) -> str:
     for name in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR",
                  "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES"):
         env.pop(name, None)
-    argv = ["git", *map(str, args)]
+    # Keep the upstream bytes of shell scripts, Meson overlays and makefiles.
+    # Scope these to this invocation (including recursive submodule children);
+    # never edit the operator's global Git config or rewrite an old checkout.
+    opts = ["-c", "core.autocrlf=false", "-c", "core.longpaths=true"] if os.name == "nt" else []
+    argv = ["git", *opts, *map(str, args)]
     result = subprocess.run(argv, cwd=cwd, env=env, text=True,
                             stdout=subprocess.PIPE if capture else None,
                             check=False)
