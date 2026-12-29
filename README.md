@@ -65,7 +65,7 @@ New-Item -ItemType Directory -Force D:\code\yu-build | Out-Null
 Set-Location D:\code\yu-build
 git clone --branch br_dev_dv https://github.com/longmao3663/yu-build-workspace.git br_dev_dv
 Set-Location br_dev_dv
-py -3 -B init_workspace.py --hdr210-repo "<AUTHORIZED-HDR210-REPO-URL>" --yuplayer-repo "<AUTHORIZED-YUPLAYER-REPO-URL>" --libbluray-repo "<AUTHORIZED-LIBBLURAY-REPO-URL>"
+python -B init_workspace.py --hdr210-repo "<AUTHORIZED-HDR210-REPO-URL>" --yuplayer-repo "<AUTHORIZED-YUPLAYER-REPO-URL>" --libbluray-repo "<AUTHORIZED-LIBBLURAY-REPO-URL>"
 ```
 
 将三个占位符替换为开发者获授权的真实 Git SSH/HTTPS URL；也可以在终端配置
@@ -216,3 +216,7 @@ python3 -B init_workspace.py --self-test
 离线测试使用临时 Git 仓库，不下载真实私有源码，不修改实际工作区。
 覆盖目录、路径隔离、锁、Git 仓库首次检出和重复同步、真实本地子模块、
 CivetWeb、错误来源、脏目录、隐藏索引、分叉及版本锁不匹配等情况。
+
+## Windows x64 本地开发
+
+若已安装 python.exe，不需要额外安装 py 启动器。初始化与源同步使用根目录 init_workspace.py；开发机可先复用已有的 UCRT64 工具链和临时依赖，不得拿旧 V8 SDK 充作同源码重建凭证。构建入口以 src/mpv-winbuild/build.py 实际支持的命令为准，先执行 python -B src/mpv-winbuild/build.py --help。Windows QA 与 Linux、历史签名包分开；不需要接电视，不执行物理 HDMI 切换。最新入口和两类构建的区别见构建仓 hdr210/WINDOWS-WORKSPACE.md。
