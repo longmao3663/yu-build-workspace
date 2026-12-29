@@ -217,29 +217,26 @@ python3 -B init_workspace.py --self-test
 覆盖目录、路径隔离、锁、Git 仓库首次检出和重复同步、真实本地子模块、
 CivetWeb、错误来源、脏目录、隐藏索引、分叉及版本锁不匹配等情况。
 
-## 5. Windows x64 本地开发
+## 5. Windows x64 开发构建
 
-若已安装 python.exe，不需要额外安装 py 启动器。初始化与源同步使用根目录 init_workspace.py；开发机可先复用已有的 UCRT64 工具链和临时依赖，不得拿旧 V8 SDK 充作同源码重建凭证。构建入口以 src/mpv-winbuild/build.py 实际支持的命令为准，先执行 python -B src/mpv-winbuild/build.py --help。Windows QA 与 Linux、历史签名包分开；不需要接电视，不执行物理 HDMI 切换。实际命令见下文，详细约束和验收记录见构建仓 [Windows QA 指南](https://github.com/longmao3663/mpv-winbuild/blob/br_dev_dv/hdr210/WINDOWS-WORKSPACE.md)。
+此节对应新构建器和 YU Player 的配套分支。若本机 `build.py --help` 尚无 `deps-import`、`deps-verify`，不要混用新旧命令；先取得配套提交。开发版给运行目录，不创建发行压缩包。
 
-Windows 初始化时 Git 只对本次同步禁用自动换行转换，避免 shell 脚本和 Makefile 在检出时变为 CRLF；不更改全局 Git 配置，也不会强行重置已有工作副本。
-
-已有授权的 Windows 工具链和依赖后，从工作区根目录执行 PowerShell：
+新 Windows 工作区保持与 Linux 相同的 `src/`、`deps/`、`out/` 和按需创建的 `worktrees/`。宿主须有 UCRT64/MSYS2、Python、Meson/Ninja、CMake、Visual Studio 及 Flutter；`deps/toolchains/windows-x64/` 存本机预置工具与第三方前缀，不提交 Git。迁移只做一次：从旧依赖目录而非旧工作区根导入；导入脚本只复制必需的五组依赖、校验 SHA，并修正 pkg-config 路径，不复制旧对象文件、源码仓或 V8 SDK 作为新生成物。
 
 ```powershell
 $root = (Resolve-Path .).Path
 $entry = "$root\src\mpv-winbuild\build.py"
-$reuse = Read-Host '已有 Windows 依赖工作区的绝对路径'
-$gcc = (Get-Command gcc.exe).Source
+python -B $entry --root $root deps-import --from-deps <原依赖目录>
+python -B $entry --root $root deps-verify
 python -B $entry --root $root plan
-python -B $entry --root $root build --reuse-root $reuse --gcc $gcc --jobs 8 --source-ffmpeg --msys-root C:/msys64
+python -B $entry --root $root build --jobs 0
 python -B $entry --root $root verify
-$archive = Read-Host '与应用匹配的授权 SDK archive 路径'
-$lock = Read-Host '对应的 QA SDK lock 路径'
-python -B $entry --root $root app --native --sdk-archive $archive --sdk-lock $lock --pub-cache "$env:LOCALAPPDATA\Pub\Cache"
+python -B $entry --root $root app --native --pub-cache "$env:LOCALAPPDATA\Pub\Cache"
 python -B $entry --root $root verify-app
 ```
 
-请替换本机工具路径；使用应用正式 archive pin 时省略 --sdk-lock。
-以上命令构建五个 native 源码模块（FFmpeg、libplacebo、HDR210、CB1、mpv）和 Flutter 应用；libbluray 仍复用已安装的 Windows 1.5.0 提供者，其他外部编译器/依赖也复用。Flutter 编译使用授权的锁定 SDK，--native 在独立运行目录替换并校验本次源码构建的引擎与实际 ABI，不是完整独立可重现发行版。
+工作树开发时，以上 plan/build/verify/app/verify-app 都传同一 `--task <name>`，构建入口也切换到该任务实际选中的 mpv-winbuild 源码。任务的 checkout、编译树和运行目录与基线隔离。编译结束的 `Application (...)` 行给出可执行文件，收据写入对应任务 `out/windows-x64/qa/.../`。不把本机路径、依赖包或运行日志提交到公共仓。
 
-成功产物位于 out/windows-x64/qa/build/<id>/stage 和 out/windows-x64/qa/build/app-<id>/app-native；具体 EXE 在命令输出和 receipt.json 中。构建日志、收据、本机路径与二进制留在本地，不提交仓库；不打包、不启动物理显示输出。Windows FULL、自动 task create/list/clean、签名发布和实体 HDMI、蓝光/远程媒体与实际 UI 回归均未完成。
+正常 QA 路线从本次源码生成 libbluray/libudfread、libplacebo、FFmpeg、HDR210、CB1、mpv、同源 ffprobe 及 SDK；Flutter 直接校验并使用这个 SDK，不能事后覆盖旧 SDK 的 DLL 来充当同源验收。QA 不等于正式 FULL 发布；未签名、未验证的 TV-led helper 不用于真机，蓝光文件读取、离屏解码与电视物理出图分别记结果。迁移未通过独立全流程验收、重要历史未可恢复归档时，不得删除旧根。
+
+构建参考和已验证的范围见 mpv-winbuild 中 `hdr210/WINDOWS-WORKSPACE.md`、`hdr210/WINDOWS-WORKSPACE-TASKS.md`；发行、物理测试和问题跟踪由相应子仓维护。
