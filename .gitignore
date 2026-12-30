@@ -4,5 +4,6 @@
 /*
 !/.gitignore
 !/README.md
+!/AGENTS.md
 !/init_workspace.py
 !/yuplayer-env.sh

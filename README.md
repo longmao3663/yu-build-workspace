@@ -9,6 +9,7 @@
 ```text
 br_dev_dv/
 ├── README.md
+├── AGENTS.md                # AI Agent 与跨阶段交接统一入口及约束
 ├── .gitignore
 ├── init_workspace.py        # 跨平台初始化和八仓同步入口
 ├── yuplayer-env.sh          # Linux 手动 Flutter 定向测试辅助环境
@@ -39,7 +40,7 @@ br_dev_dv/
 `tmp/` 和正式发布时的 `dist/`。不存在产物的空目录不代表构建成功。
 不创建根级 `doc/`，组件文档在各源码仓库维护。
 
-仅根目录四个白名单文件纳入 Git 管理。其余目录及本地配置均忽略。
+仅根目录五个白名单文件（`.gitignore`、`README.md`、`AGENTS.md`、`init_workspace.py`、`yuplayer-env.sh`）纳入 Git 管理。其余目录（含可选的本地独立文档仓库 `docs/`）及本地配置均忽略。
 发布二进制只通过明确批准的 GitHub Release 发布，不提交到 Git 源码历史。
 
 ## 2. 初始化环境
