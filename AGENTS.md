@@ -11,7 +11,7 @@
 1. **工作区与构建铁律**：[README.md](README.md)（目录布局、初始化、8 仓基线、Worktree 任务隔离、Linux/Windows 构建命令）
 2. **总体进展与双平台状态总表（第一页）**：[docs/PLAYER-CORE-IMPLEMENTATION-zh.md](docs/PLAYER-CORE-IMPLEMENTATION-zh.md#progress)（查看当前所处阶段、跨平台/Windows/Linux 三线状态与全部阶段页链接）
 3. **总控台账与已对齐决策（A1–A7）**：[docs/player-core-execution/COORDINATOR-TRACKER.md](docs/player-core-execution/COORDINATOR-TRACKER.md)
-4. **架构总览与 53 项核心决策**：[docs/PLAYER-CORE-ARCHITECTURE-zh.md](docs/PLAYER-CORE-ARCHITECTURE-zh.md)
+4. **正式架构说明书与核心技术约束**：[docs/PLAYER-CORE-ARCHITECTURE-zh.md](docs/PLAYER-CORE-ARCHITECTURE-zh.md)
 5. **当前阶段对应详细设计与冻结契约**：`docs/player-core-design/01~06` 与 `docs/player-core-execution/` 下最新契约及上一阶段门禁报告（如 `P0-GATE-SUMMARY.md`、`P1-contract-v1.md`）
 
 ---
@@ -24,7 +24,7 @@
 - **严格阶段门禁**：每阶段完成后须产出 `docs/player-core-execution/P<N>-GATE-SUMMARY.md` 并把实测收据落于 `qa/<task>/`，经总控复核与用户放行门禁后，方可创建下一阶段 worktree 与顶层会话。
 
 ### 2.2 架构权威裁定与产品边界
-- **唯一准绳**：以 **`1.0 决策版`**（`PLAYER-CORE-ARCHITECTURE-zh.md`、`PLAYER-CORE-IMPLEMENTATION-zh.md`、`docs/player-core-design/01~06` 及 53 项决策）为准。早期总体方案（`PLAYER-CORE-整体UI与视频架构方案.md`）或外部参考资料（`mpv-Yaozhi-*.html`、`YU-Player-P7-POC-Seek-参考实现.md`）与其冲突时，一律服从 `1.0 决策版`：
+- **唯一准绳**：以正式 V1.0 [架构说明书](docs/PLAYER-CORE-ARCHITECTURE-zh.md)、六份详细设计、实施计划及对应阶段冻结契约为准。外部参考资料仅作技术参考；遇到未定义的接口或冲突，先对齐契约并经确认更新文档，不擅自改变 ABI 或门禁：
   - 4K 控件布局、绘制与输入焦点路由归 **Worker 内 C++ UI 线程**，Flutter 仅同步业务数据/偏好并确认应用待办动作（`ack-action`）；
   - 实施顺序严格按 **`P0 → P1 → P2 → P3 → P4A–D → P5A–C → P6A–B → P7`** 推进。
 - **双平台执行策略（决策 A1）**：
@@ -43,9 +43,9 @@
 
 **所有架构设计、实施计划、跨仓契约、阶段门禁报告与总进展跟踪文档均统一存放于 `docs/` 目录**（遵循 `README.md`，严禁在根目录创建 `doc/` 目录）。
 
-### 3.1 核心主文档（1.0 决策版）
+### 3.1 核心主文档（正式 V1.0）
 - **实施计划与第一页总进展表**：[docs/PLAYER-CORE-IMPLEMENTATION-zh.md](docs/PLAYER-CORE-IMPLEMENTATION-zh.md)（第一页 `0. 总体进展与双平台状态跟踪表` 实时跟踪全部 14 子阶段、阶段页与双平台进展）
-- **总体架构与 53 项决策**：[docs/PLAYER-CORE-ARCHITECTURE-zh.md](docs/PLAYER-CORE-ARCHITECTURE-zh.md)
+- **正式架构说明书**：[docs/PLAYER-CORE-ARCHITECTURE-zh.md](docs/PLAYER-CORE-ARCHITECTURE-zh.md)
 
 ### 3.2 六份详细设计文档（`docs/player-core-design/`）
 | 编号 | 文档 | 覆盖范围 |
@@ -69,7 +69,6 @@
 - **P1 ~ P7 阶段门禁页与 Windows 交接手册**：已全部落盘于 `docs/player-core-execution/`（`P1`–`P7-GATE-SUMMARY.md`、`P1-P3-CODE-REVIEW-OPUS.md`、`FIX-P1P3-BATCH1/2-GATE-SUMMARY.md` 及 [WINDOWS-HANDOFF-AND-ACCEPTANCE-GUIDE.md](docs/player-core-execution/WINDOWS-HANDOFF-AND-ACCEPTANCE-GUIDE.md)），并与第一页总表同步。
 
 ### 3.4 参考与背景资料（非最终准绳）
-- 早期方案综述：[docs/PLAYER-CORE-整体UI与视频架构方案.md](docs/PLAYER-CORE-整体UI与视频架构方案.md)
 - 算法与移植参考：[docs/YU-Player-P7-POC-Seek-参考实现.md](docs/YU-Player-P7-POC-Seek-参考实现.md)、[docs/mpv-Yaozhi-杜比视界实现源码深度分析及移植建议.html](docs/mpv-Yaozhi-杜比视界实现源码深度分析及移植建议.html)
 - 历史架构与构建优化：[docs/DV-ARCHITECTURE-SPEC.md](docs/DV-ARCHITECTURE-SPEC.md)、[docs/BUILD-ARCHITECTURE-OPTIMIZATION-zh.md](docs/BUILD-ARCHITECTURE-OPTIMIZATION-zh.md)
 
